@@ -109,9 +109,11 @@ def call_structured(system, messages, response_schema):
             with client.stream("POST", base + "/api/chat", json=body) as response:
                 if response.status_code == 404:
                     raise LLMError(f"Ollama model {model!r} was not found; run: ollama pull {model}")
-                if response.status_code != 200:
+                if response.status_code in (400, 413, 422):
                     raise LLMError(f"Ollama returned HTTP {response.status_code}; if the conversation "
                                    f"is long, raise OLLAMA_NUM_CTX (now {num_ctx})")
+                if response.status_code != 200:
+                    raise LLMError(f"Ollama returned HTTP {response.status_code}; check the Ollama logs")
                 chunks, size = [], 0
                 for chunk in response.iter_bytes():
                     size += len(chunk)

@@ -108,12 +108,17 @@ class OllamaProviderTests(unittest.TestCase):
                 self.assert_fails("Ollama is not running at .*ollama serve")
 
     def test_other_http_errors_do_not_echo_the_body(self):
-        self.reply(500, {"error": "private-business-data"})
-        with self.assertRaises(llm.LLMError) as caught:
-            self.call()
-        self.assertIn("HTTP 500", str(caught.exception))
-        self.assertIn("OLLAMA_NUM_CTX", str(caught.exception))
-        self.assertNotIn("private-business-data", str(caught.exception))
+        for status, hint in ((400, "OLLAMA_NUM_CTX"), (413, "OLLAMA_NUM_CTX"), (422, "OLLAMA_NUM_CTX"),
+                             (500, "check the Ollama logs")):
+            with self.subTest(status=status):
+                self.reply(status, {"error": "private-business-data"})
+                with self.assertRaises(llm.LLMError) as caught:
+                    self.call()
+                message = str(caught.exception)
+                self.assertIn(f"HTTP {status}", message)
+                self.assertIn(hint, message)
+                self.assertEqual("OLLAMA_NUM_CTX" in message, status != 500)
+                self.assertNotIn("private-business-data", message)
 
     def test_incomplete_and_malformed_answers_fail_safely(self):
         for body in (answer(done_reason="length"), answer(done=False), answer(message={"content": "not json"}),
