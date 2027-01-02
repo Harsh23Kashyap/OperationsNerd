@@ -4,7 +4,9 @@ from datetime import date
 import json
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, ValidationError, field_validator
+from decimal import Decimal
+
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, ValidationError, field_serializer, field_validator
 from psycopg.rows import dict_row
 
 from db import db as core_db
@@ -86,9 +88,21 @@ class Reversal(Input):
 class DocumentLine(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     description: Text
-    quantity: Annotated[StrictInt, Field(gt=0, le=1000000)]
+    quantity: Decimal = Field(gt=0, le=Decimal(ledger.MAX_QUANTITY))
     unit_price_minor: Money
     account_id: Positive
+
+    @field_validator("quantity", mode="before")
+    @classmethod
+    def document_quantity(cls, value):
+        try:
+            return ledger.parse_quantity(value)
+        except AccountingError as error:
+            raise ValueError(str(error)) from error
+
+    @field_serializer("quantity", when_used="json")
+    def document_quantity_json(self, value: Decimal):
+        return ledger.quantity_json(value)
 
 
 class Document(Input):
@@ -340,6 +354,10 @@ def report_tax_summary(account_id, business_id, bindings, from_date, to_date):
 
 def report_payment_reminders(account_id, business_id, bindings, as_of=None):
     return _read_reports(account_id, business_id, bindings, basics.payment_reminders, as_of=as_of)
+
+
+def report_due_forecast(account_id, business_id, bindings, as_of=None):
+    return _read_reports(account_id, business_id, bindings, basics.due_forecast, as_of=as_of)
 
 
 def report_subledger_ar(account_id, business_id, bindings, as_of=None):
