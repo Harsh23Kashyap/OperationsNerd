@@ -96,6 +96,14 @@ def workspace(business_id: int, request: Request):
     return _call(logistics_adapter.workspace, account["id"], business_id, bindings)
 
 
+@router.get("/logistics/lots/{lot_id}/recall")
+def recall_lot(business_id: int, lot_id: int, request: Request):
+    from umbrella import logistics_adapter
+    account = auth.current_account(request)
+    bindings = lifecycle.installed_bindings(account["id"], business_id)
+    return _call(logistics_adapter.recall_lot, account["id"], business_id, bindings, lot_id)
+
+
 @router.post("/logistics/orders/{record_id}/submit")
 def submit_order(business_id: int, record_id: int, payload: SubmitOrder, request: Request):
     from umbrella import logistics_adapter
@@ -207,6 +215,15 @@ def accounting_payment_reminders(business_id: int, request: Request, as_of: str 
     bindings = _call(lifecycle.installed_bindings, account["id"], business_id, nerd_id="accounting")
     adapter = _call(registry.adapter, "accounting")
     return _call(adapter.report_payment_reminders, account["id"], business_id, bindings, as_of=as_of)
+
+
+@router.get("/accounting/reports/due-forecast")
+def accounting_due_forecast(business_id: int, request: Request, as_of: str | None = None):
+    from umbrella import registry
+    account = auth.current_account(request)
+    bindings = _call(lifecycle.installed_bindings, account["id"], business_id, nerd_id="accounting")
+    adapter = _call(registry.adapter, "accounting")
+    return _call(adapter.report_due_forecast, account["id"], business_id, bindings, as_of=as_of)
 
 
 @router.get("/accounting/reports/subledger/ar")
