@@ -340,8 +340,14 @@ def report_cash_flow(account_id, business_id, bindings, from_date, to_date):
 
 
 def report_journal_csv(account_id, business_id, bindings, from_date, to_date, account_filter=None):
-    return _read_reports(account_id, business_id, bindings, basics.journal_csv,
-                         from_date, to_date, account_id=account_filter)
+    report = _read_reports(account_id, business_id, bindings, basics.journal_csv,
+                           from_date, to_date, account_filter)
+    if account_filter is not None:
+        # Only one side of each entry is exported, so debit and credit
+        # totals cannot balance; reporting "balanced": false would read
+        # as an error in the export rather than a scope note.
+        report.pop("balanced", None)
+    return report
 
 
 def report_expenses(account_id, business_id, bindings, from_date, to_date):
